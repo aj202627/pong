@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            text-align: center;
+        }
+
+        h1 {
+            color: white;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        canvas {
+            display: block;
+            border: 3px solid white;
+            background-color: #1a1a2e;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            cursor: none;
+        }
+
+        .scoreboard {
+            color: white;
+            margin-top: 20px;
+            font-size: 1.2em;
+        }
+
+        .instructions {
+            color: white;
+            margin-top: 20px;
+            font-size: 0.9em;
+            line-height: 1.6;
+        }
+
+        .instructions p {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 PONG GAME 🎮</h1>
+        <canvas id="pong" width="800" height="400"></canvas>
+        <div class="scoreboard">
+            <p>Player (Left): <span id="playerScore">0</span> | Computer (Right): <span id="computerScore">0</span></p>
+        </div>
+        <div class="instructions">
+            <p><strong>Controls:</strong></p>
+            <p>🖱️ Move Mouse Up/Down OR ⬆️⬇️ Arrow Keys to control your paddle</p>
+            <p>First to 11 points wins!</p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('pong');
+        const ctx = canvas.getContext('2d');
+
+        // Game objects
+        const paddleWidth = 10;
+        const paddleHeight = 80;
+        const ballSize = 10;
+        const winScore = 11;
+
+        // Player paddle (left)
+        let playerPaddleY = (canvas.height - paddleHeight) / 2;
+        
+        // Computer paddle (right)
+        let computerPaddleY = (canvas.height - paddleHeight) / 2;
+        
+        // Ball
+        let ballX = canvas.width / 2;
+        let ballY = canvas.height / 2;
+        let ballSpeedX = 5;
+        let ballSpeedY = 5;
+        
+        // Score
+        let playerScore = 0;
+        let computerScore = 0;
+        
+        // Game state
+        let gameRunning = true;
+
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw center line
+            ctx.strokeStyle = 'white';
+            ctx.setLineDash([10, 10]);
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw paddles
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, playerPaddleY, paddleWidth, paddleHeight);
+            ctx.fillRect(canvas.width - paddleWidth, computerPaddleY, paddleWidth, paddleHeight);
+
+            // Draw ball
+            ctx.fillRect(ballX, ballY, ballSize, ballSize);
+
+            // Update scoreboard
+            document.getElementById('playerScore').textContent = playerScore;
+            document.getElementById('computerScore').textContent = computerScore;
+
+            // Draw game over message if applicable
+            if (!gameRunning) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 40px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 40);
+                
+                const winner = playerScore > computerScore ? 'YOU WIN!' : 'COMPUTER WINS!';
+                ctx.font = '30px Arial';
+                ctx.fillText(winner, canvas.width / 2, canvas.height / 2 + 20);
+                ctx.font = '20px Arial';
+                ctx.fillText('Refresh page to play again', canvas.width / 2, canvas.height / 2 + 60);
+            }
+        }
+
+        function update() {
+            if (!gameRunning) return;
+
+            // Move ball
+            ballX += ballSpeedX;
+            ballY += ballSpeedY;
+
+            // Ball collision with top and bottom walls
+            if (ballY <= 0 || ballY + ballSize >= canvas.height) {
+                ballSpeedY = -ballSpeedY;
+                ballY = Math.max(0, Math.min(canvas.height - ballSize, ballY));
+            }
+
+            // Ball collision with left paddle (player)
+            if (
+                ballX <= paddleWidth &&
+                ballY + ballSize >= playerPaddleY &&
+                ballY <= playerPaddleY + paddleHeight
+            ) {
+                ballSpeedX = -ballSpeedX;
+                ballX = paddleWidth;
+                // Add spin based on where the ball hits the paddle
+                const hitPos = (ballY - playerPaddleY) / paddleHeight - 0.5;
+                ballSpeedY += hitPos * 3;
+            }
+
+            // Ball collision with right paddle (computer)
+            if (
+                ballX + ballSize >= canvas.width - paddleWidth &&
+                ballY + ballSize >= computerPaddleY &&
+                ballY <= computerPaddleY + paddleHeight
+            ) {
+                ballSpeedX = -ballSpeedX;
+                ballX = canvas.width - paddleWidth - ballSize;
+                // Add spin based on where the ball hits the paddle
+                const hitPos = (ballY - computerPaddleY) / paddleHeight - 0.5;
+                ballSpeedY += hitPos * 3;
+            }
+
+            // Ball out of bounds (left side) - computer scores
+            if (ballX < 0) {
+                computerScore++;
+                if (computerScore >= winScore) {
+                    gameRunning = false;
+                } else {
+                    resetBall();
+                }
+            }
+
+            // Ball out of bounds (right side) - player scores
+            if (ballX > canvas.width) {
+                playerScore++;
+                if (playerScore >= winScore) {
+                    gameRunning = false;
+                } else {
+                    resetBall();
+                }
+            }
+
+            // Computer AI - smooth movement
+            const computerPaddleCenter = computerPaddleY + paddleHeight / 2;
+            const ballCenter = ballY + ballSize / 2;
+            const computerSpeed = 4;
+
+            if (computerPaddleCenter < ballCenter - 35) {
+                computerPaddleY += computerSpeed;
+            } else if (computerPaddleCenter > ballCenter + 35) {
+                computerPaddleY -= computerSpeed;
+            }
+
+            // Keep computer paddle in bounds
+            computerPaddleY = Math.max(0, Math.min(canvas.height - paddleHeight, computerPaddleY));
+
+            // Keep player paddle in bounds
+            playerPaddleY = Math.max(0, Math.min(canvas.height - paddleHeight, playerPaddleY));
+        }
+
+        function resetBall() {
+            ballX = canvas.width / 2;
+            ballY = canvas.height / 2;
+            ballSpeedX = (Math.random() > 0.5 ? 1 : -1) * 5;
+            ballSpeedY = (Math.random() - 0.5) * 5;
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Player controls - Mouse movement
+        canvas.addEventListener('mousemove', (event) => {
+            const rect = canvas.getBoundingClientRect();
+            playerPaddleY = event.clientY - rect.top - paddleHeight / 2;
+        });
+
+        // Player controls - Keyboard (arrow keys)
+        let keys = {};
+        document.addEventListener('keydown', (event) => {
+            keys[event.key] = true;
+        });
+
+        document.addEventListener('keyup', (event) => {
+            keys[event.key] = false;
+        });
+
+        // Update player paddle position based on keyboard input
+        setInterval(() => {
+            if (keys['ArrowUp']) {
+                playerPaddleY -= 6;
+            }
+            if (keys['ArrowDown']) {
+                playerPaddleY += 6;
+            }
+        }, 1000 / 60); // 60 FPS
+
+        // Start the game
+        gameLoop();
+    </script>
+</body>
+</html>
